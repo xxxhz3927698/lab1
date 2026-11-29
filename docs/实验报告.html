@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实验三 软件实现与构建 实验报告</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: #1f2937;
+    font-family: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.75;
+  }
+  h1 { font-size: 22pt; text-align: center; margin: 0 0 4mm; letter-spacing: 1px; }
+  .subtitle { text-align: center; color: #6b7280; font-size: 10pt; margin-bottom: 8mm; }
+  .meta {
+    display: flex; justify-content: center; gap: 12mm;
+    padding: 3mm 0; margin-bottom: 8mm;
+    border-top: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb;
+    color: #374151; font-size: 10pt;
+  }
+  h2 {
+    font-size: 15pt; color: #111827; margin: 8mm 0 3mm;
+    padding-left: 3mm; border-left: 4px solid #f59e0b;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 12pt; color: #b45309; margin: 5mm 0 2mm; page-break-after: avoid; }
+  p { margin: 2mm 0; text-align: justify; }
+  ul, ol { margin: 2mm 0 2mm 6mm; padding: 0; }
+  li { margin: 1mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 9pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #d1d5db; padding: 1.5mm 2mm; vertical-align: top; }
+  th { background: #f8fafc; color: #111827; font-weight: 600; }
+  code { background: #f3f4f6; padding: 0 1mm; border-radius: 1mm; font-family: Consolas, monospace; font-size: .93em; }
+  pre {
+    background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 2mm;
+    padding: 3mm; font-family: Consolas, "Courier New", monospace;
+    font-size: 8.5pt; line-height: 1.55; white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  .figure { text-align: center; margin: 4mm 0; page-break-inside: avoid; }
+  .figure img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 1.5mm; }
+  .figure.small img { max-height: 95mm; }
+  .caption { font-size: 9pt; color: #6b7280; margin-top: 1.5mm; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .note {
+    background: #fffbeb; border-left: 4px solid #f59e0b;
+    padding: 3mm 4mm; margin: 4mm 0; font-size: 9.5pt;
+  }
+  .ok { color: #047857; font-weight: 600; }
+  .page-break { page-break-before: always; }
+  .small { font-size: 9pt; color: #6b7280; }
+</style>
+</head>
+<body>
+
+<h1>实验三：软件实现与构建</h1>
+<div class="subtitle">校园/社区二手交易平台 · 实验报告</div>
+<div class="meta">
+  <span>学号：241220039</span>
+  <span>姓名：徐梓皓</span>
+  <span>日期：2026-11-29</span>
+</div>
+
+<h2>一、实验目的</h2>
+<ul>
+  <li>熟练使用构建工具完成依赖安装、代码检查、测试与构建。</li>
+  <li>学习使用大模型辅助软件开发，并对生成内容进行人工审查与修正。</li>
+  <li>熟练使用 Git 管理本地仓库并托管到远程仓库。</li>
+  <li>根据实验二的 UML 设计，将二手交易平台实现为可运行代码，代码量超过 1500 行。</li>
+</ul>
+
+<h2>二、实验环境与技术选型</h2>
+<table>
+  <tr><th style="width:22%">项目</th><th>说明</th></tr>
+  <tr><td>操作系统</td><td>Windows 11；Git 操作使用 WSL Ubuntu-24.04（git 2.43.0）</td></tr>
+  <tr><td>运行环境</td><td>Node.js v24.21.0，npm 11.19.0</td></tr>
+  <tr><td>Web 框架</td><td>Express 4.21.2</td></tr>
+  <tr><td>数据库</td><td>Node.js 内置 <code>node:sqlite</code>（SQLite，WAL 模式）</td></tr>
+  <tr><td>前端</td><td>手写 HTML / CSS / JavaScript，无 GUI 代码生成工具</td></tr>
+  <tr><td>测试</td><td>Node.js 内置测试运行器 <code>node --test</code></td></tr>
+  <tr><td>代码风格</td><td>ESLint 9 + <code>@eslint/js</code> + <code>globals</code></td></tr>
+  <tr><td>构建</td><td><code>scripts/build.js</code>：复制源码/静态资源到 <code>dist/</code> 并逐文件做语法检查</td></tr>
+</table>
+<p>
+选择 Node.js 的原因：前后端统一使用 JavaScript；<code>node:sqlite</code> 无需额外数据库服务；
+实验一已经用同一技术栈完成了可运行原型，实验三可以在保持业务语义的前提下重构为实验二要求的分层架构。
+实验二允许设计与实现存在差异，因此本次将 UML 中的仓储接口落地为 JavaScript 类，将
+<code>Page&lt;T&gt;</code> 落地为通用 <code>Page</code> 类，把控制器按买家、卖家、管理员拆分。
+</p>
+
+<h2>三、UML 到代码的转换</h2>
+
+<h3>3.1 转换方法</h3>
+<p>
+我先以实验二的类图为主干，把每个类分成“领域对象、应用服务、仓储、控制器”四层；
+再以状态图为准编写状态转换表；最后以时序图和活动图核对事务边界与异常分支。
+具体步骤：
+</p>
+<ol>
+  <li>读取领域模型类图，确定 <code>User</code>/<code>Buyer</code>/<code>Seller</code>/<code>Admin</code>、
+      <code>Product</code>、<code>Reservation</code>、<code>ModerationRecord</code>、
+      <code>OperationLog</code>、<code>Session</code> 的字段和方法。</li>
+  <li>读取服务与仓储类图，确定 7 个应用服务和 7 个仓储的职责边界，禁止控制器直接写 SQL。</li>
+  <li>读取商品/预约状态图，把允许的转换写成 <code>PRODUCT_TRANSITIONS</code>、
+      <code>RESERVATION_TRANSITIONS</code>，未列出的转换统一拒绝。</li>
+  <li>读取“卖家确认预约”时序图，把确认流程实现为
+      <code>BEGIN IMMEDIATE</code> 事务：商品行锁、预约确认、其他待确认预约自动拒绝、日志写入。</li>
+  <li>读取活动图，补齐“重复预约/状态冲突返回 409”“24 小时/7 天过期释放商品”等分支。</li>
+</ol>
+
+<h3>3.2 类与文件对应关系</h3>
+<table>
+  <tr><th style="width:30%">UML 元素</th><th>实现文件</th></tr>
+  <tr><td>User / Buyer / Seller / Admin</td><td><code>src/domain/User.js</code></td></tr>
+  <tr><td>Product、商品状态机</td><td><code>src/domain/Product.js</code>、<code>src/domain/enums.js</code></td></tr>
+  <tr><td>Reservation、预约状态机</td><td><code>src/domain/Reservation.js</code>、<code>src/domain/enums.js</code></td></tr>
+  <tr><td>AuthService</td><td><code>src/services/AuthService.js</code></td></tr>
+  <tr><td>ProductService</td><td><code>src/services/ProductService.js</code></td></tr>
+  <tr><td>ReviewService</td><td><code>src/services/ReviewService.js</code></td></tr>
+  <tr><td>SearchService</td><td><code>src/services/SearchService.js</code></td></tr>
+  <tr><td>ReservationService</td><td><code>src/services/ReservationService.js</code></td></tr>
+  <tr><td>StatsService / LogService</td><td><code>src/services/StatsService.js</code>、<code>src/services/LogService.js</code></td></tr>
+  <tr><td>UserRepository / ProductRepository</td><td><code>src/repositories/UserRepository.js</code>、<code>ProductRepository.js</code></td></tr>
+  <tr><td>ReservationRepository / CategoryRepository</td><td><code>src/repositories/ReservationRepository.js</code>、<code>CategoryRepository.js</code></td></tr>
+  <tr><td>ModerationRepository / OperationLogRepository</td><td><code>src/repositories/ModerationRepository.js</code>、<code>OperationLogRepository.js</code></td></tr>
+  <tr><td>AuthController 等控制器</td><td><code>src/web/routes/*.js</code></td></tr>
+</table>
+
+<div class="figure">
+  <img src="../UML/UML类图.png" alt="UML 类图">
+  <div class="caption">图 1 实验二核心类图（设计与实现的对照依据）</div>
+</div>
+
+<h3>3.3 分层依赖</h3>
+<pre>web/（控制器、会话与角色中间件）
+        ↓ 只依赖
+services/（业务规则、事务边界、状态机调用）
+        ↓ 只依赖
+repositories/（SQL、行到领域对象的映射）
+        ↓ 只依赖
+domain/（实体、值对象、枚举、状态转换表、AppError）
+        ↑
+infrastructure/（SQLite 连接、事务、密码/令牌、输入校验）</pre>
+<p>
+<code>src/container.js</code> 负责依赖装配：先创建 7 个仓储，再创建日志服务、
+预约服务、认证服务、商品服务、搜索服务、审核服务和统计服务，最后注入控制器。
+这样控制器不需要知道 SQL，服务也不需要知道 Express 的 <code>req</code>/<code>res</code>。
+</p>
+
+<h3>3.4 代码规模</h3>
+<p>统计口径：不计空行和纯注释行，排除 <code>node_modules</code>、<code>dist</code>、<code>data</code>。</p>
+<table>
+  <tr><th>部分</th><th>文件数</th><th>代码行</th></tr>
+  <tr><td>后端 <code>src/</code></td><td>46</td><td>3705</td></tr>
+  <tr><td>前端 <code>public/</code></td><td>26</td><td>3584</td></tr>
+  <tr><td>测试 <code>test/</code></td><td>5</td><td>917</td></tr>
+  <tr><td>构建/演示脚本</td><td>2</td><td>166</td></tr>
+  <tr><td>入口与配置</td><td>2</td><td>74</td></tr>
+  <tr><th>合计</th><th>81</th><th>8446</th></tr>
+</table>
+<p>
+其中后端核心实现 3705 行，已超过实验要求的 1500 行；前端 3584 行全部为手写
+HTML/CSS/JavaScript，不含 GUI 设计工具自动生成的代码。
+</p>
+
+<h2 class="page-break">四、关键实现</h2>
+
+<h3>4.1 领域层与状态机</h3>
+<p>
+<code>Product</code> 和 <code>Reservation</code> 不只是数据容器，还负责版本校验、
+参与方校验、可预约判断和状态转换合法性判断。状态转换表集中放在
+<code>src/domain/enums.js</code>，避免在多个服务里散落 <code>if</code> 判断。
+</p>
+<pre>const PRODUCT_TRANSITIONS = Object.freeze({
+  DRAFT: ['PENDING_REVIEW'],
+  PENDING_REVIEW: ['ON_SALE', 'REJECTED', 'DRAFT', 'VIOLATION_REMOVED'],
+  ON_SALE: ['PENDING_REVIEW', 'OFF_SHELF', 'RESERVED', 'VIOLATION_REMOVED'],
+  RESERVED: ['SOLD', 'ON_SALE', 'VIOLATION_REMOVED'],
+  OFF_SHELF: ['PENDING_REVIEW'],
+  REJECTED: ['DRAFT', 'PENDING_REVIEW'],
+  SOLD: [],
+  VIOLATION_REMOVED: [],
+});</pre>
+<p>
+未列出的转换（例如草稿直接上架、待审核直接预约、已售出重新售卖）一律拒绝。
+领域层的 <code>assertVersion()</code> 统一抛出带 <code>currentVersion</code>、
+<code>currentStatus</code> 的 409 应用异常，控制器只需要把异常转换为 JSON。
+</p>
+
+<h3>4.2 预约确认事务</h3>
+<p>
+确认预约是本系统并发风险最高的操作。按照时序图，在
+<code>BEGIN IMMEDIATE</code> 事务中重新读取商品和预约，校验版本与状态后：
+更新预约为 <code>CONFIRMED</code> 并记录价格快照；更新商品为 <code>RESERVED</code>；
+把同一商品的其他 <code>PENDING</code> 预约改为 <code>REJECTED</code>；写入操作日志。
+任一校验失败直接回滚，不会出现“商品已预订但预约未确认”的中间状态。
+</p>
+<pre>const result = transaction(() =&gt; {
+  const reservation = this.reservations.findById(id);
+  if (!reservation || reservation.sellerId !== seller.id) return { notFound: true };
+  if (reservation.version !== version) return { conflict: '预约已被修改，请刷新后重试' };
+  if (reservation.status !== 'PENDING') return { conflict: '只有待确认预约可以确认' };
+
+  const product = this.products.findByIdForUpdate(reservation.productId);
+  if (!product || product.status !== 'ON_SALE') return { conflict: '商品当前不是在售状态' };
+
+  this.reservations.confirm({ id, version, priceCents: product.priceCents, ... });
+  this.products.markReserved(reservation.productId, now);
+  const others = this.reservations.rejectOtherPending(
+    reservation.productId, id, now, '商品已被其他预约确认');
+  this.logs.record({ /* RESERVATION_CONFIRM */ });
+  if (others &gt; 0) this.logs.record({ /* RESERVATION_REJECT_OTHERS */ });
+  return { reservation: this.reservations.findById(id) };
+});</pre>
+<p>
+数据库层还有两个部分唯一索引作为最后防线：
+<code>ux_reservations_confirmed</code> 保证同一商品最多一条已确认预约；
+<code>ux_reservations_active_buyer</code> 保证同一买家同一商品最多一条进行中的预约。
+即使两个请求绕过服务层校验，数据库也会拒绝写入。
+</p>
+
+<div class="figure">
+  <img src="../UML/UML时序图-卖家确认预约.png" alt="卖家确认预约时序图">
+  <div class="caption">图 2 卖家确认预约时序图（实验二设计）</div>
+</div>
+
+<h3>4.3 过期任务与违规移除</h3>
+<p>
+服务启动时和每分钟执行一次过期扫描：待确认预约超过 24 小时改为
+<code>EXPIRED</code>；已确认预约超过 7 天未完成改为 <code>EXPIRED</code>，
+并把商品从 <code>RESERVED</code> 释放回 <code>ON_SALE</code>。
+管理员违规移除商品时，在同一事务中把商品改为 <code>VIOLATION_REMOVED</code>，
+并取消该商品所有 <code>PENDING</code>/<code>CONFIRMED</code> 预约；
+已售出商品不允许违规移除，避免影响历史交易。
+</p>
+
+<h3>4.4 认证、权限与日志</h3>
+<ul>
+  <li>密码使用 <code>crypto.scryptSync</code> 加盐哈希；数据库不保存明文密码。</li>
+  <li>会话令牌为 32 字节随机数，数据库只保存 SHA-256 摘要；HttpOnly Cookie，2 小时过期。</li>
+  <li>连续 5 次登录失败锁定 15 分钟；账号禁用后立即撤销全部会话。</li>
+  <li>关键状态变更与操作日志在同一事务中写入；日志只追加，不提供修改/删除接口。</li>
+  <li>角色中间件在控制器入口校验权限，服务层再用 <code>User.can(action)</code> 做逻辑校验。</li>
+</ul>
+
+<h2 class="page-break">五、大模型辅助开发过程</h2>
+
+<h3>5.1 让大模型做了哪些工作</h3>
+<ol>
+  <li><strong>需求到目录的分解：</strong>把实验二类图、状态图、时序图作为上下文，要求大模型先给出分层目录、类职责和依赖方向，不直接写实现。</li>
+  <li><strong>生成存根与规约：</strong>先生成领域类、仓储方法签名和服务方法签名，再逐层补实现，避免一次性生成大量不可审查的代码。</li>
+  <li><strong>迁移与重构：</strong>把实验一原型中分散在路由里的 SQL 迁移到仓储，把业务规则迁移到服务，保持 API 路径、状态码和响应字段不变。</li>
+  <li><strong>测试设计：</strong>根据状态图和时序图生成领域单元测试、商品生命周期测试、预约并发确认测试和到期任务测试。</li>
+  <li><strong>代码风格检查：</strong>使用 ESLint 9 检查 2 空格缩进、单引号、分号、尾随逗号、行宽等；让大模型只修复风格问题，不改变行为。</li>
+  <li><strong>LLM 模拟用户测试：</strong>用自然语言描述买家、卖家、管理员的操作路径，生成 UI 自动化检查脚本，再人工核对截图和页面文本。</li>
+</ol>
+
+<h3>5.2 使用的 Prompt 示例</h3>
+<pre>1）请阅读这份 UML 类图和状态图，先不要写代码。
+   给出 Node.js 分层目录、每层职责、依赖方向和每个类的职责边界。
+
+2）把 sellerProducts 路由中的 SQL 和事务迁移到 ProductRepository /
+   ProductService。要求：API 路径、状态码、响应字段完全不变；
+   每次修改后运行现有测试。
+
+3）根据“预约确认时序图”为 ReservationService.confirm 设计测试：
+   覆盖多人待确认、并发确认只成功一个、版本冲突 409、
+   确认后其他预约自动拒绝、完成交易后商品变为 SOLD。
+
+4）下面是 ESLint 报告。只修复缩进、引号、分号、行宽和未使用变量，
+   不要改变任何业务逻辑；修复后重新运行 lint 和 test。</pre>
+
+<h3>5.3 不符合预期时的处理</h3>
+<table>
+  <tr><th style="width:32%">问题</th><th>处理方式</th></tr>
+  <tr><td>初版把 SQL 写在路由里，服务层只是转发</td><td>明确分层约束：控制器不得出现 SQL；把查询和更新下沉到仓储，并补充代码审查清单。</td></tr>
+  <tr><td>商品/预约状态判断散落在多个服务</td><td>抽出 <code>PRODUCT_TRANSITIONS</code>、<code>RESERVATION_TRANSITIONS</code>，领域类提供 <code>canTransitionTo</code>。</td></tr>
+  <tr><td>部分更新只检查状态、没有检查 version</td><td>统一在领域对象上调用 <code>assertVersion()</code>，SQL 的 <code>WHERE</code> 同时带 id、version、状态。</td></tr>
+  <tr><td>生成代码使用 <code>==</code>、未使用变量、行宽超标</td><td>用 ESLint 报告逐项修复，禁止用 <code>/* eslint-disable */</code> 掩盖问题。</td></tr>
+  <tr><td>前端页面在重构后字段不匹配</td><td>用 Puppeteer + Edge 对 12 个页面做文本断言和截图检查，发现不一致后回到服务层修正响应映射。</td></tr>
+</table>
+
+<h3>5.4 人工审查</h3>
+<p>
+我阅读并检查了提交的每一行代码，重点核对：状态转换是否与状态图一致；
+事务内是否包含商品、预约和日志的全部写入；版本冲突是否返回 409；
+角色权限是否在控制器和服务层双重校验；日志是否包含敏感信息。
+大模型生成的内容只作为初稿，最终以测试结果和代码审查为准。
+</p>
+
+<h2 class="page-break">六、构建与运行结果</h2>
+
+<h3>6.1 构建、风格检查与测试</h3>
+<pre>cd app
+npm install --include=dev
+npm run lint      # ESLint 9，退出码 0
+npm test          # 20 tests, 20 pass, 0 fail
+npm run build     # 61 个 JavaScript 文件通过语法检查，输出 dist/</pre>
+<p>
+实际测试输出摘要如下（完整输出见项目测试记录）：
+</p>
+<pre>ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 753.5872</pre>
+<p>
+测试覆盖：健康检查、注册/登录/退出/失败锁定、商品完整生命周期、
+多人待确认与并发确认、幂等重放、重复预约、卖家拒绝、买卖双方取消、
+待确认/已确认过期释放、违规移除联动取消、用户禁用/启用、日志查询、
+卖家/平台统计，以及价格解析、状态机、版本冲突、角色权限、分页等单元测试。
+</p>
+
+<h3>6.2 运行与页面检查</h3>
+<p>
+使用演示数据启动服务后，通过 Edge Headless + Puppeteer 对 12 个页面做
+文本断言和截图检查，全部通过：登录、买家市场、商品详情、我的预约、
+卖家商品管理、卖家预约处理、商品编辑、卖家统计、管理员审核、
+管理员违规处理、管理员用户管理、管理员日志、管理员统计。
+</p>
+<div class="two-col">
+  <div class="figure small">
+    <img src="screenshots/00_login.png" alt="登录页">
+    <div class="caption">图 3 登录/注册页</div>
+  </div>
+  <div class="figure small">
+    <img src="screenshots/01_buyer_market.png" alt="商品市场">
+    <div class="caption">图 4 买家商品市场</div>
+  </div>
+</div>
+<div class="figure">
+  <img src="screenshots/02_buyer_product.png" alt="商品详情">
+  <div class="caption">图 5 商品详情与预约入口</div>
+</div>
+<div class="two-col">
+  <div class="figure small">
+    <img src="screenshots/04_seller_products.png" alt="卖家商品管理">
+    <div class="caption">图 6 卖家商品管理</div>
+  </div>
+  <div class="figure small">
+    <img src="screenshots/05_seller_reservations.png" alt="卖家预约处理">
+    <div class="caption">图 7 卖家预约处理</div>
+  </div>
+</div>
+<div class="two-col">
+  <div class="figure small">
+    <img src="screenshots/08_admin_review.png" alt="管理员审核">
+    <div class="caption">图 8 管理员商品审核</div>
+  </div>
+  <div class="figure small">
+    <img src="screenshots/11_admin_logs.png" alt="管理员操作日志">
+    <div class="caption">图 9 管理员操作日志</div>
+  </div>
+</div>
+<div class="figure">
+  <img src="screenshots/12_admin_stats.png" alt="平台统计">
+  <div class="caption">图 10 平台统计看板</div>
+</div>
+
+<h2>七、Git 远程代码管理</h2>
+<table>
+  <tr><th style="width:25%">项目</th><th>内容</th></tr>
+  <tr><td>本地仓库</td><td><code>lab3-secondhand-trading</code>，分支 <code>main</code></td></tr>
+  <tr><td>首次提交</td><td><code>c890971</code>：按实验二 UML 实现二手交易平台分层代码</td></tr>
+  <tr><td>提交规模</td><td>107 个文件，12,545 行新增</td></tr>
+  <tr><td>远程仓库分支</td><td><a href="https://github.com/xxxhz3927698/lab1/tree/lab3">https://github.com/xxxhz3927698/lab1/tree/lab3</a><br><span class="small">代码托管在 lab1 仓库的 lab3 分支，main 分支保持实验一/二材料不变。</span></td></tr>
+  <tr><td>Git 配置</td><td>user.name=徐梓皓，user.email=356187983+xxxhz3927698@users.noreply.github.com</td></tr>
+</table>
+<p>
+Git 仓库包含 <code>app/</code>（源代码、页面、测试、构建脚本）和 <code>UML/</code>
+（实验二全部 PlantUML 源文件与导出图）。<code>node_modules</code>、运行数据库、
+<code>dist</code> 等生成物已通过 <code>.gitignore</code> 排除。
+</p>
+
+<h2>八、问题与解决</h2>
+<table>
+  <tr><th style="width:30%">问题</th><th>解决办法</th></tr>
+  <tr><td>并发确认同一商品的两条预约</td><td>使用 <code>BEGIN IMMEDIATE</code> 事务 + 商品状态校验 + 部分唯一索引；测试同时发起两个确认，结果恰好一个 200、一个 409。</td></tr>
+  <tr><td>旧页面提交导致覆盖新数据</td><td>商品和预约都带 <code>version</code>；更新 SQL 同时匹配 id、version 和状态；冲突返回 409 与最新版本。</td></tr>
+  <tr><td>商品修改/下架后仍有人预约</td><td>在商品修改为待审核或下架时，联动取消该商品的待确认预约并写日志。</td></tr>
+  <tr><td>管理员违规移除影响历史交易</td><td>只允许在售、待审核、已预订状态执行；已售出商品拒绝操作；同时取消相关预约。</td></tr>
+  <tr><td>前端重构后字段不一致</td><td>保持 DTO 字段稳定，并用 Puppeteer 对 12 个页面做自动化文本断言与截图检查。</td></tr>
+</table>
+
+<h2>九、总结</h2>
+<p>
+本次实验从实验二的 UML 设计出发，完成了领域模型、应用服务、仓储和 Web 控制器
+四层实现，最终代码规模 8446 行（后端核心 3705 行），超过 1500 行要求。
+通过状态机、版本号、事务和唯一索引处理了商品审核、预约确认、过期释放和违规移除
+等核心业务，并用 20 个自动化测试和 12 个页面检查验证了实现。
+大模型在目录设计、代码初稿、测试生成和风格修复中提供了帮助，但每一行代码都经过
+人工阅读、测试和修正；最终实现以可运行代码、测试结果和 Git 提交为准。
+</p>
+
+</body>
+</html>
