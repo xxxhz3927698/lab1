@@ -42,6 +42,7 @@ https://github.com/xxxhz3927698/lab1/tree/lab3
 
 代码托管在已有 `lab1` 仓库的 `lab3` 分支，`main` 分支保持实验一/二材料不变。
 本地仓库同时配置了 `lab1`（已推送）和 `origin`（预留独立 lab3 仓库）。
+最终版本标签：`lab3-final`。
 
 ## 说明
 
