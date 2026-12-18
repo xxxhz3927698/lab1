@@ -3,7 +3,7 @@
     "CWE": "CWE-476",
     "name": "nullPointerDereference",
     "File": "src/services/AuthService.js",
-    "Line": "103",
+    "Line": "104",
     "At": "if (user.status === UserStatus.DISABLED) {",
     "reason": "findByAccount 可能返回 null，删除空值判断后对 user.status 解引用会抛出 TypeError。"
   },
