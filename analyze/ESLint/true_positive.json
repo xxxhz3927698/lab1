@@ -1,0 +1,26 @@
+{
+  "1": {
+    "CWE": "CWE-95",
+    "name": "evalWithExpression",
+    "File": "src/web/routes/catalog.js",
+    "Line": "33",
+    "At": "const result = eval(expression);",
+    "rule": "security/detect-eval-with-expression"
+  },
+  "2": {
+    "CWE": "CWE-22",
+    "name": "nonLiteralFsFilename",
+    "File": "src/web/routes/catalog.js",
+    "Line": "27",
+    "At": "const content = fs.readFileSync(filePath, 'utf8');",
+    "rule": "security/detect-non-literal-fs-filename"
+  },
+  "3": {
+    "CWE": "CWE-79",
+    "name": "unsanitizedInnerHTML",
+    "File": "public/market.js",
+    "Line": "102",
+    "At": "if (injectedTitle) $('#marketCount').innerHTML = injectedTitle;",
+    "rule": "no-unsanitized/property"
+  }
+}

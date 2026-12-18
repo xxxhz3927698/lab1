@@ -1,0 +1,22 @@
+INFO: Using generated seed: 1545806147
+[seed] 已创建管理员账号：admin（请在首次登录后修改默认密码）
+INFO: New number of coverage counters 1024
+INFO: New number of coverage counters 2048
+INFO: using inputs from: test/fuzz/crash-inputs
+(node:58584) Warning: Accessing non-existent property 'default' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+Dictionary: 4 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1545806147
+INFO: Loaded 3 modules   (2048 inline 8-bit counters): 512 [0000027CFD95D040, 0000027CFD95D240), 512 [0000027CFD95D240, 0000027CFD95D440), 1024 [0000027CFD95D440, 0000027CFD95D840), 
+INFO: Loaded 3 PC tables (2048 PCs): 512 [0000027CFD2798E0,0000027CFD27B8E0), 512 [0000027CFD27B8F0,0000027CFD27D8F0), 1024 [0000027CFDA80150,0000027CFDA84150), 
+INFO:        1 files found in test/fuzz/crash-inputs
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 1 min: 10b max: 10b total: 10b rss: 237Mb
+#2	INITED cov: 15 ft: 15 corp: 1/10b exec/s: 0 rss: 237Mb
+#2	DONE   cov: 15 ft: 15 corp: 1/10b lim: 10 exec/s: 0 rss: 237Mb
+Done 2 runs in 0 second(s)
+
+== Jazzer.js:
+  Exclusively observed synchronous return values from fuzzed function. Fuzzing in synchronous mode seems beneficial!
+  To enable it, append a `--sync` to your Jazzer.js invocation.

@@ -1,0 +1,24 @@
+[seed] 已创建管理员账号：admin（请在首次登录后修改默认密码）
+
+INFO: Using generated seed: 858308491
+INFO: New number of coverage counters 1024
+INFO: New number of coverage counters 2048
+INFO: using inputs from: test/fuzz/corpus
+(node:70008) Warning: Accessing non-existent property 'default' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+Dictionary: 4 entries
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 858308491
+INFO: Loaded 3 modules   (2048 inline 8-bit counters): 512 [000002517B665040, 000002517B665240), 512 [000002517B665240, 000002517B665440), 1024 [000002517B665440, 000002517B665840), 
+INFO: Loaded 3 PC tables (2048 PCs): 512 [000002517AF7B6C0,000002517AF7D6C0), 512 [000002517AF91770,000002517AF93770), 1024 [000002517B4120F0,000002517B4160F0), 
+INFO:        1 files found in test/fuzz/corpus
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+==70008== Uncaught Exception: TypeError: Cannot read properties of null (reading 'status')
+    at AuthService.login (C:\Users\Xzh\Desktop\软工\lab4-secondhand-trading\src\services\AuthService.js:104:14)
+    at fuzz (C:\Users\Xzh\Desktop\软工\lab4-secondhand-trading\test\fuzz\auth-login.fuzz.js:12:19)
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+
+
+artifact_prefix='./'; Test unit written to ./crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+Base64: 
+Done 1 runs in 0 second(s)

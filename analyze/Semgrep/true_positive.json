@@ -1,0 +1,10 @@
+{
+  "1": {
+    "CWE": "CWE-95",
+    "name": "codeStringConcatEval",
+    "File": "src/web/routes/catalog.js",
+    "Line": "33",
+    "At": "const result = eval(expression);",
+    "rule": "javascript.lang.security.audit.code-string-concat.code-string-concat"
+  }
+}

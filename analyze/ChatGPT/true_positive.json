@@ -1,0 +1,42 @@
+{
+  "1": {
+    "CWE": "CWE-476",
+    "name": "nullPointerDereference",
+    "File": "src/services/AuthService.js",
+    "Line": "103",
+    "At": "if (user.status === UserStatus.DISABLED) {",
+    "reason": "findByAccount 可能返回 null，删除空值判断后对 user.status 解引用会抛出 TypeError。"
+  },
+  "2": {
+    "CWE": "CWE-89",
+    "name": "sqlInjection",
+    "File": "src/repositories/ProductRepository.js",
+    "Line": "170",
+    "At": "where.push(`(p.title LIKE '%${q}%' OR p.description LIKE '%${q}%')`);",
+    "reason": "用户输入 q 被直接拼接进 SQL，含单引号时可改变查询结构。"
+  },
+  "3": {
+    "CWE": "CWE-79",
+    "name": "domXss",
+    "File": "public/market.js",
+    "Line": "102",
+    "At": "if (injectedTitle) $('#marketCount').innerHTML = injectedTitle;",
+    "reason": "URL 参数 title 未转义就写入 innerHTML，可注入脚本。"
+  },
+  "4": {
+    "CWE": "CWE-22",
+    "name": "pathTraversal",
+    "File": "src/web/routes/catalog.js",
+    "Line": "27",
+    "At": "const content = fs.readFileSync(filePath, 'utf8');",
+    "reason": "req.query.name 未校验就参与 path.join，可用 ../ 读取 public 目录之外的文件。"
+  },
+  "5": {
+    "CWE": "CWE-95",
+    "name": "unsafeEval",
+    "File": "src/web/routes/catalog.js",
+    "Line": "33",
+    "At": "const result = eval(expression);",
+    "reason": "表达式来自 req.query.expr，直接传给 eval 可执行任意 JavaScript 代码。"
+  }
+}

@@ -1,0 +1,22 @@
+public/admin-logs.js:69:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/admin-review.js:93:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/admin-users.js:83:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/admin-violations.js:81:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/market.js:102:26 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/market.js:109:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/product.js:84:5 [no-unsanitized/property] Unsafe assignment to innerHTML (Variable 'cover' initialized with unsafe value at 51:18)
+public/reservations.js:94:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/seller-product-edit.js:59:18 [security/detect-object-injection] Generic Object Injection Sink
+public/seller-products.js:104:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/seller-reservations.js:108:7 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/stats.js:114:5 [no-unsanitized/property] Unsafe assignment to innerHTML
+public/stats.js:63:14 [security/detect-object-injection] Generic Object Injection Sink
+public/stats.js:72:5 [no-unsanitized/property] Unsafe assignment to innerHTML
+src/domain/User.js:52:19 [security/detect-object-injection] Variable Assigned to Object Injection Sink
+src/domain/enums.js:106:19 [security/detect-object-injection] Variable Assigned to Object Injection Sink
+src/domain/money.js:8:8 [security/detect-unsafe-regex] Unsafe Regular Expression
+src/infrastructure/db.js:10:3 [security/detect-non-literal-fs-filename] Found mkdirSync from package "node:fs" with non literal argument at index 0
+src/infrastructure/security.js:53:14 [security/detect-object-injection] Generic Object Injection Sink
+src/web/middleware/auth.js:16:17 [security/detect-object-injection] Variable Assigned to Object Injection Sink
+src/web/routes/catalog.js:27:19 [security/detect-non-literal-fs-filename] Found readFileSync from package "node:fs" with non literal argument at index 0
+src/web/routes/catalog.js:33:18 [security/detect-eval-with-expression] eval with argument of type Identifier
