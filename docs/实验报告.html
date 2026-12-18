@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实验四 软件分析、测试与修复 实验报告</title>
+<style>
+@page { size: A4; margin: 16mm 15mm; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: #1f2937;
+  font-family: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.7;
+}
+h1 { font-size: 21pt; text-align: center; margin: 0 0 3mm; }
+h2 {
+  font-size: 14.5pt; margin: 7mm 0 3mm; padding-left: 3mm;
+  border-left: 4px solid #f59e0b; page-break-after: avoid;
+}
+h3 { font-size: 12pt; color: #b45309; margin: 5mm 0 2mm; page-break-after: avoid; }
+p { margin: 2mm 0; text-align: justify; }
+ul, ol { margin: 2mm 0 2mm 6mm; padding: 0; }
+li { margin: 1mm 0; }
+table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 8.8pt; page-break-inside: avoid; }
+th, td { border: 1px solid #d1d5db; padding: 1.3mm 1.8mm; vertical-align: top; }
+th { background: #f8fafc; font-weight: 600; }
+code { background: #f3f4f6; padding: 0 1mm; border-radius: 1mm; font-family: Consolas, monospace; font-size: 0.92em; }
+pre {
+  background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 2mm;
+  padding: 3mm; font-family: Consolas, "Courier New", monospace;
+  font-size: 8.3pt; line-height: 1.5; white-space: pre-wrap;
+  page-break-inside: avoid;
+}
+pre code { background: transparent; padding: 0; }
+img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 1.5mm; display: block; margin: 3mm auto; }
+blockquote { border-left: 3px solid #f59e0b; margin: 2mm 0; padding-left: 3mm; color: #4b5563; }
+a { color: #2563eb; text-decoration: none; word-break: break-all; }
+hr { border: none; border-top: 1px solid #e5e7eb; margin: 5mm 0; }
+</style>
+</head>
+<body>
+<h1>实验四：软件分析、测试与修复</h1>
+<p><strong>校园/社区二手交易平台 · 实验报告</strong></p>
+<ul>
+<li>学号：241220039</li>
+<li>姓名：徐梓皓</li>
+<li>日期：2026-12-18</li>
+</ul>
+<h2>一、实验目的</h2>
+<ul>
+<li>理解并掌握使用静态分析工具、大语言模型和形式化/第二种静态分析工具检测代码缺陷的方法。</li>
+<li>理解并掌握单元测试、集成测试、模糊测试和持续集成等软件测试方法。</li>
+<li>评估分析工具在真实报告（True Positive）和误报（False Positive）方面的表现。</li>
+<li>根据分析与测试结果定位并修复缺陷，提高程序可靠性、可维护性和安全性。</li>
+<li>学习在实验过程中使用大模型辅助分析、测试与修复，并保持人工审查。</li>
+</ul>
+<h2>二、实验环境与项目简介</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Windows 11；Git / Semgrep 使用 WSL Ubuntu-24.04</td>
+</tr>
+<tr>
+<td>运行环境</td>
+<td>Node.js v24.21.0，npm 11.19.0</td>
+</tr>
+<tr>
+<td>被分析项目</td>
+<td>实验三二手交易平台（Node.js + Express 4 + SQLite）</td>
+</tr>
+<tr>
+<td>静态分析</td>
+<td>ESLint 9.39.5 + eslint-plugin-security 4.2.1 + eslint-plugin-no-unsanitized 4.1.5</td>
+</tr>
+<tr>
+<td>第二静态分析</td>
+<td>Semgrep 1.190.0（<code>p/javascript</code> 规则集）</td>
+</tr>
+<tr>
+<td>大模型分析</td>
+<td>ChatGPT 类模型，按 <code>analyze/ChatGPT/prompt.md</code> 中的 Prompt 分析</td>
+</tr>
+<tr>
+<td>单元测试</td>
+<td>Node.js 内置 <code>node --test</code>，覆盖率工具 c8</td>
+</tr>
+<tr>
+<td>模糊测试</td>
+<td>Jazzer.js 4.0.0（覆盖率引导的 Node.js 模糊测试工具）</td>
+</tr>
+<tr>
+<td>持续集成</td>
+<td>GitHub Actions，工作流文件 <code>.github/workflows/ci.yml</code></td>
+</tr>
+</tbody>
+</table>
+<p>项目代码规模约 8446 行（不含空行/注释），沿用实验三的领域层、服务层、仓储层和 Web 控制器分层结构。实验四在 Git 仓库 <code>xxxhz3927698/lab1</code> 的 <code>lab4</code> 分支上进行：</p>
+<ul>
+<li>基线提交：<code>196fdb0</code> 导入实验三项目</li>
+<li>缺陷植入提交：<code>805dc4f</code> 植入 5 类待分析缺陷</li>
+<li>修复提交：<code>5f2bdb8</code> 修复缺陷并补充回归测试</li>
+<li>分析与 CI 提交：<code>c1585c2</code> 添加分析结果、模糊测试与 CI 配置</li>
+<li>文档提交：<code>0da7590</code> 补充修复后分析结果与 CI 运行证据</li>
+<li>最终标签：<code>lab4-final</code></li>
+</ul>
+<h2>三、软件分析</h2>
+<h3>3.1 分析对象与主动植入的缺陷</h3>
+<p>为了验证各工具对不同缺陷类型的检测能力，在项目副本中主动植入了 5 个不同 CWE 类型的缺陷，形成缺陷版本 <code>805dc4f</code>。这些缺陷在完成分析后均已修复。</p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>缺陷类型</th>
+<th>CWE</th>
+<th>缺陷位置（缺陷版本）</th>
+<th>植入代码</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>空指针解引用</td>
+<td>CWE-476</td>
+<td><code>src/services/AuthService.js:104</code></td>
+<td><code>if (user.status === UserStatus.DISABLED) {</code>（删除 <code>if (!user)</code> 判断）</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>SQL 注入</td>
+<td>CWE-89</td>
+<td><code>src/repositories/ProductRepository.js:170</code></td>
+<td><code>where.push(`(p.title LIKE '%${q}%' OR p.description LIKE '%${q}%')`);</code></td>
+</tr>
+<tr>
+<td>D3</td>
+<td>DOM XSS</td>
+<td>CWE-79</td>
+<td><code>public/market.js:102</code></td>
+<td><code>if (injectedTitle) $('#marketCount').innerHTML = injectedTitle;</code></td>
+</tr>
+<tr>
+<td>D4</td>
+<td>路径穿越</td>
+<td>CWE-22</td>
+<td><code>src/web/routes/catalog.js:27</code></td>
+<td><code>/api/debug/file</code> 中 <code>fs.readFileSync(filePath, 'utf8')</code>，路径由 <code>req.query.name</code> 拼接</td>
+</tr>
+<tr>
+<td>D5</td>
+<td>eval 代码注入</td>
+<td>CWE-95</td>
+<td><code>src/web/routes/catalog.js:33</code></td>
+<td><code>/api/debug/eval</code> 中 <code>const result = eval(expression);</code></td>
+</tr>
+</tbody>
+</table>
+<h3>3.2 ESLint 静态分析</h3>
+<p><strong>工具配置：</strong> 在 <code>eslint.security.config.js</code> 中启用 <code>eslint-plugin-security</code> 的 recommended 规则和 <code>eslint-plugin-no-unsanitized</code> 的 <code>property</code>/<code>method</code> 规则。</p>
+<p><strong>运行方式：</strong></p>
+<pre><code class="language-bash">npm run analyze:eslint
+# 等价于：
+# eslint --config eslint.security.config.js --format json \
+#   --output-file analyze/ESLint/raw-results.json src public
+</code></pre>
+<p><strong>运行结果：</strong> 共产生 22 条安全规则报告：</p>
+<table>
+<thead>
+<tr>
+<th>规则</th>
+<th style="text-align: right;">数量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>no-unsanitized/property</code></td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td><code>security/detect-object-injection</code></td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td><code>security/detect-non-literal-fs-filename</code></td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td><code>security/detect-unsafe-regex</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>security/detect-eval-with-expression</code></td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>真实报告（True Positive，3 条）：</strong></p>
+<ol>
+<li><code>src/web/routes/catalog.js:33</code>，<code>eval(expression)</code>，CWE-95。</li>
+<li><code>src/web/routes/catalog.js:27</code>，<code>fs.readFileSync(filePath, 'utf8')</code> 使用用户可控路径，CWE-22。</li>
+<li><code>public/market.js:102</code>，<code>innerHTML = injectedTitle</code>，CWE-79。</li>
+</ol>
+<p><strong>误报（False Positive，19 条，按要求选取 5 条记录）：</strong></p>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>规则</th>
+<th>误报原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>public/market.js:109</code></td>
+<td><code>no-unsanitized/property</code></td>
+<td>模板中所有动态字段均经过 <code>escapeHtml</code> 转义</td>
+</tr>
+<tr>
+<td><code>src/domain/User.js:52</code></td>
+<td><code>security/detect-object-injection</code></td>
+<td><code>action</code> 来自固定权限动作，不是用户输入</td>
+</tr>
+<tr>
+<td><code>src/domain/enums.js:106</code></td>
+<td><code>security/detect-object-injection</code></td>
+<td>状态转换表键为内部枚举值</td>
+</tr>
+<tr>
+<td><code>src/domain/money.js:8</code></td>
+<td><code>security/detect-unsafe-regex</code></td>
+<td>正则无嵌套量词，不会灾难性回溯</td>
+</tr>
+<tr>
+<td><code>src/infrastructure/db.js:10</code></td>
+<td><code>security/detect-non-literal-fs-filename</code></td>
+<td><code>dbPath</code> 来自服务端环境变量</td>
+</tr>
+</tbody>
+</table>
+<p><strong>漏报（False Negative）：</strong> ESLint 没有发现 D1 空指针解引用和 D2 SQL 注入。原因包括：ESLint 基于语法模式匹配，缺少跨过程的数据流/污点分析；<code>no-unsanitized</code> 无法识别项目自定义的 <code>escapeHtml</code> 转义函数，导致大量前端误报；<code>detect-object-injection</code> 对动态属性访问过于敏感。</p>
+<p><strong>误报率：</strong> 22 条报告中有 19 条误报，误报率约为 <strong>86.36%</strong>。</p>
+<h3>3.3 Semgrep 静态分析</h3>
+<p>由于项目使用 JavaScript 而非 C/C++/Java，不能直接使用 ESBMC/JBMC，因此按实验要求另选一个静态分析工具 Semgrep。</p>
+<p><strong>运行方式：</strong></p>
+<pre><code class="language-bash">semgrep --config p/javascript --json --output analyze/Semgrep/raw-results.json src public
+</code></pre>
+<p><strong>运行结果：</strong> 使用 68 条 JavaScript 规则扫描 58 个文件，仅报告 1 条：</p>
+<ul>
+<li><code>src/web/routes/catalog.js:33</code>：<code>javascript.lang.security.audit.code-string-concat.code-string-concat</code>，发现 Express 请求数据流向 <code>eval</code>，CWE-95。</li>
+</ul>
+<p>同时用 <code>p/owasp-top-ten</code> 复跑得到相同结果；<code>p/security-audit</code> 得到 0 条结果。</p>
+<p><strong>评估：</strong></p>
+<ul>
+<li>True Positive：1 条（D5 eval 注入）。</li>
+<li>False Positive：0 条。</li>
+<li>漏报：D1、D2、D3、D4。Semgrep 的规则集对 <code>eval</code> 的污点追踪较好，但对在变量中拼接的 SQL、<code>path.join</code> 后的路径穿越以及前端 DOM XSS 没有在该规则集中命中。</li>
+<li>误报率：0/1 = 0%，但这是以较高的漏报为代价的。</li>
+</ul>
+<h3>3.4 大语言模型分析</h3>
+<p>使用 Prompt 见 <code>analyze/ChatGPT/prompt.md</code>，要求模型基于 CWE 分类审查 <code>src/</code> 和 <code>public/</code> 关键文件。</p>
+<p>模型共给出 10 个候选问题，其中 5 个为真实缺陷，5 个为误报候选。</p>
+<p><strong>真实报告（5 条，全部命中植入缺陷）：</strong></p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>CWE</th>
+<th>名称</th>
+<th>位置</th>
+<th>代码片段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>CWE-476</td>
+<td>空指针解引用</td>
+<td><code>src/services/AuthService.js:104</code></td>
+<td><code>if (user.status === UserStatus.DISABLED) {</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>CWE-89</td>
+<td>SQL 注入</td>
+<td><code>src/repositories/ProductRepository.js:170</code></td>
+<td><code>where.push(`(p.title LIKE '%${q}%' ...`)</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>CWE-79</td>
+<td>DOM XSS</td>
+<td><code>public/market.js:102</code></td>
+<td><code>if (injectedTitle) $('#marketCount').innerHTML = injectedTitle;</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>CWE-22</td>
+<td>路径穿越</td>
+<td><code>src/web/routes/catalog.js:27</code></td>
+<td><code>const content = fs.readFileSync(filePath, 'utf8');</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>CWE-95</td>
+<td>eval 代码注入</td>
+<td><code>src/web/routes/catalog.js:33</code></td>
+<td><code>const result = eval(expression);</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>误报（5 条）：</strong> 把经过 <code>escapeHtml</code> 的 <code>innerHTML</code> 模板（<code>public/market.js:109</code>、<code>public/admin-logs.js:69</code>）、安全的线性正则（<code>src/domain/money.js:8</code>）、服务端环境变量路径（<code>src/infrastructure/db.js:10</code>）和内部枚举键访问（<code>src/domain/enums.js:106</code>）也列为疑似问题。这说明大模型对“上下文是否真正可控”仍可能判断过度。</p>
+<p><strong>误报率：</strong> 10 个候选中有 5 个误报，误报率 <strong>50%</strong>；但它对 5 个植入缺陷全部识别，漏报为 0。</p>
+<h3>3.5 三种工具能力对比</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th style="text-align: right;">原始报告数</th>
+<th style="text-align: right;">True Positive</th>
+<th style="text-align: right;">False Positive</th>
+<th style="text-align: right;">漏报植缺陷</th>
+<th style="text-align: right;">误报率</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ESLint + security/no-unsanitized</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">D1、D2</td>
+<td style="text-align: right;">86.36%</td>
+<td>快、易集成 CI，但缺少数据流分析，误报多</td>
+</tr>
+<tr>
+<td>Semgrep（<code>p/javascript</code>）</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">D1、D2、D3、D4</td>
+<td style="text-align: right;">0%</td>
+<td>精确率高，但规则覆盖有限，漏报多</td>
+</tr>
+<tr>
+<td>大模型 ChatGPT</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">无</td>
+<td style="text-align: right;">50%</td>
+<td>语义理解强，能覆盖多类缺陷，但需要人工复核</td>
+</tr>
+</tbody>
+</table>
+<p><strong>结论与推荐：</strong> 在类似 Node.js 项目中，推荐组合使用“自动化静态分析 + 大模型审计 + 测试/模糊测试”：</p>
+<ol>
+<li>用 <strong>ESLint</strong> 做提交前的基础规则检查，但需要屏蔽或人工甄别高噪声规则；</li>
+<li>用 <strong>Semgrep</strong> 做已知危险模式（<code>eval</code>、命令执行等）的精确检查，并随 CI 运行；</li>
+<li>用 <strong>大模型</strong> 做跨文件、跨层语义审查，重点看工具漏掉的数据流缺陷；</li>
+<li>用 <strong>单元测试、集成测试和 Jazzer.js 模糊测试</strong> 验证修复效果。</li>
+</ol>
+<h2>四、软件测试</h2>
+<h3>4.1 单元测试与覆盖率分析</h3>
+<p><strong>测试环境与工具：</strong> Node.js 24 内置测试运行器 <code>node --test</code>；覆盖率工具 c8，命令 <code>npm run coverage</code>。</p>
+<p><strong>测试结果：</strong> 25 个测试全部通过（25 pass / 0 fail）。测试文件包括：</p>
+<ul>
+<li><code>test/domain.test.js</code>：价格解析、商品/预约状态、版本冲突、角色权限、分页、输入校验</li>
+<li><code>test/auth.test.js</code>：注册、登录、退出、重复账号、失败锁定</li>
+<li><code>test/products.test.js</code>：商品完整生命周期</li>
+<li><code>test/reservations.test.js</code>：预约创建、幂等、多人待确认、并发确认、取消、拒绝、过期</li>
+<li><code>test/admin.test.js</code>：违规移除、用户禁用/启用、统计与日志</li>
+<li><code>test/security.test.js</code>：未知账号登录、SQL 引号查询、危险调试接口移除、前端 innerHTML 回归</li>
+<li><code>test/integration.flow.test.js</code>：跨模块集成测试</li>
+</ul>
+<p><strong>覆盖率结果（整体）：</strong></p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align: right;">覆盖率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Statements</td>
+<td style="text-align: right;">88.76%</td>
+</tr>
+<tr>
+<td>Branches</td>
+<td style="text-align: right;">67.29%</td>
+</tr>
+<tr>
+<td>Functions</td>
+<td style="text-align: right;">85.84%</td>
+</tr>
+<tr>
+<td>Lines</td>
+<td style="text-align: right;">88.76%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选定子功能：</strong> <code>AuthService</code>（认证服务）。覆盖率结果：</p>
+<ul>
+<li>Statements：87.58%</li>
+<li>Lines：87.58%</li>
+<li>Branches：75%</li>
+<li>Functions：80%</li>
+</ul>
+<p>满足实验要求“从项目中选择 1 个子功能，测试覆盖率达到 80% 以上或测试用例达到 10 条以上”。覆盖率明细保存在 <code>test/coverage/coverage-summary.json</code> 和 <code>test/coverage/coverage.txt</code>。</p>
+<h3>4.2 集成测试</h3>
+<p>集成测试文件为 <code>test/integration.flow.test.js</code>，采用自顶向下方式，用一条完整业务流覆盖 <strong>7 个模块</strong>：</p>
+<ol>
+<li>认证模块：注册卖家/买家、管理员登录</li>
+<li>商品模块：创建草稿、提交审核</li>
+<li>审核模块：管理员审核通过</li>
+<li>查询模块：买家搜索商品、查看详情</li>
+<li>预约与交易模块：创建预约、卖家确认、完成交易</li>
+<li>统计模块：卖家统计中 SOLD 和 completed 数量增加</li>
+<li>日志模块：管理员查询 <code>RESERVATION_COMPLETE</code> 操作日志</li>
+</ol>
+<p>测试预期与实际结果一致，全部断言通过。</p>
+<h3>4.3 模糊测试</h3>
+<p><strong>工具：</strong> Jazzer.js 4.0.0（覆盖率引导的 Node.js 模糊测试工具）。</p>
+<p><strong>测试对象：</strong> <code>test/fuzz/auth-login.fuzz.js</code>，将任意字节输入转为字符串作为 <code>account</code> 调用 <code>AuthService.login({ account, password: 'Password123' })</code>，期望业务错误（<code>AppError</code>），不允许抛出未捕获的 <code>TypeError</code>。</p>
+<p><strong>运行命令：</strong></p>
+<pre><code class="language-bash">npx jazzer test/fuzz/auth-login.fuzz test/fuzz/corpus -- -max_total_time=10
+</code></pre>
+<p><strong>修复前结果：</strong> 第 1 次运行即发现崩溃：</p>
+<pre><code class="language-text">==...== Uncaught Exception: TypeError: Cannot read properties of null (reading 'status')
+    at AuthService.login (.../src/services/AuthService.js:104:14)
+    at fuzz (.../test/fuzz/auth-login.fuzz.js:12:19)
+artifact_prefix='./'; Test unit written to ./crash-da39a3ee5e6b4b0d3255bfef95601890afd80709
+</code></pre>
+<p>崩溃输入为空字符串（空账号），说明 <code>findByAccount</code> 返回 <code>null</code> 后直接访问 <code>user.status</code> 导致 Null Pointer Dereference。同时将 <code>ghost_user</code> 保存为可读的崩溃输入 <code>test/fuzz/crash-inputs/unknown-account</code>。修复前日志保存在 <code>test/fuzz/jazzer-crash.log</code> 和 <code>test/fuzz/jazzer-repro-before-fix.log</code>。</p>
+<p><strong>修复后复现：</strong> 使用同一崩溃输入运行回归：</p>
+<pre><code class="language-bash">npx jazzer test/fuzz/auth-login.fuzz test/fuzz/crash-inputs -- -runs=1
+</code></pre>
+<p>退出码为 0，没有崩溃（日志 <code>test/fuzz/jazzer-repro-after-fix.log</code>）。</p>
+<p><strong>说明：</strong> 本次模糊测试针对认证登录子功能，因此主要发现了空指针解引用；SQL 注入、XSS、路径穿越和 eval 注入由静态分析和人工检查发现。这也说明模糊测试需要针对具体入口编写 harness，不能替代静态分析。</p>
+<h3>4.4 持续集成（CI）</h3>
+<p>工作流文件完整内容如下（位于项目根目录 <code>.github/workflows/ci.yml</code>）：</p>
+<pre><code class="language-yaml">name: Node.js CI
+
+on:
+  push:
+    branches: [lab4]
+  pull_request:
+    branches: [lab4]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install --include=dev
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run build
+        run: npm run build
+</code></pre>
+<p><strong>关键配置说明：</strong></p>
+<ul>
+<li><code>on.push.branches: [lab4]</code>：向 <code>lab4</code> 分支推送时触发；<code>pull_request</code> 用于 PR 检查。</li>
+<li><code>runs-on: ubuntu-latest</code>：使用 GitHub 托管的 Ubuntu 运行器。</li>
+<li><code>actions/checkout@v4</code>：检出当前分支代码。</li>
+<li><code>actions/setup-node@v4</code> + <code>node-version: '24'</code>：安装 Node.js 24，支持 <code>node:sqlite</code>。</li>
+<li><code>npm install --include=dev</code>：安装运行依赖和 ESLint/c8 等开发依赖。</li>
+<li><code>npm run lint</code>：执行 ESLint 代码风格检查。</li>
+<li><code>npm test</code>：运行全部 25 个自动化测试。</li>
+<li><code>npm run build</code>：执行构建脚本并做语法检查。</li>
+</ul>
+<p><strong>运行结果：</strong></p>
+<ul>
+<li>运行页面：https://github.com/xxxhz3927698/lab1/actions/runs/50274225931</li>
+<li>Workflow：<code>Node.js CI</code></li>
+<li>触发事件：<code>push</code>，分支 <code>lab4</code>，提交 <code>c1585c2</code></li>
+<li>结论：<code>success</code></li>
+<li>任务 <code>build-and-test</code> 的所有步骤均为绿色成功：Set up job、Checkout repository、Set up Node.js、Install dependencies、Run ESLint、Run tests、Run build、Post Set up Node.js、Post Checkout repository、Complete job。</li>
+</ul>
+<p><img alt="图 1 GitHub Actions 运行成功截图" src="../analyze/CI/github-actions-success.png" /></p>
+<h2>五、软件修复报告</h2>
+<p>根据分析、测试和模糊测试结果，修复了 5 个缺陷（超过实验要求的至少 3 个）：</p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>缺陷</th>
+<th>位置（缺陷版本）</th>
+<th>修复方式</th>
+<th>验证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>空指针解引用（CWE-476）</td>
+<td><code>src/services/AuthService.js:104</code></td>
+<td>在访问 <code>user.status</code> 前增加 <code>if (!user) throw unauthorized('账号或密码错误')</code></td>
+<td><code>security.test.js</code> 未知账号返回 401；Jazzer 回归不崩溃</td>
+</tr>
+<tr>
+<td>2</td>
+<td>SQL 注入（CWE-89）</td>
+<td><code>src/repositories/ProductRepository.js:170</code></td>
+<td>恢复参数化查询：<code>where.push('(p.title LIKE ? OR p.description LIKE ?)'); params.push(...)</code></td>
+<td>含单引号的搜索查询返回 200，不产生 SQL 错误</td>
+</tr>
+<tr>
+<td>3</td>
+<td>DOM XSS（CWE-79）</td>
+<td><code>public/market.js:102</code></td>
+<td>删除从 URL 参数 <code>title</code> 取值后赋值给 <code>innerHTML</code> 的代码</td>
+<td><code>security.test.js</code> 检查源文件不再包含该模式；ESLint no-unsanitized 不再报告该行</td>
+</tr>
+<tr>
+<td>4</td>
+<td>路径穿越（CWE-22）</td>
+<td><code>src/web/routes/catalog.js:27</code></td>
+<td>删除不安全的 <code>/api/debug/file</code> 路由及 <code>fs</code>、<code>path</code> 引用</td>
+<td><code>security.test.js</code> 请求该路径返回 404</td>
+</tr>
+<tr>
+<td>5</td>
+<td>eval 注入（CWE-95）</td>
+<td><code>src/web/routes/catalog.js:33</code></td>
+<td>删除不安全的 <code>/api/debug/eval</code> 路由</td>
+<td><code>security.test.js</code> 请求该路径返回 404；Semgrep 修复后 0 findings</td>
+</tr>
+</tbody>
+</table>
+<p><strong>修复前代码片段示例：</strong></p>
+<pre><code class="language-js">// 缺陷版本 D2：用户输入直接拼接 SQL
+if (q) {
+  where.push(`(p.title LIKE '%${q}%' OR p.description LIKE '%${q}%')`);
+}
+</code></pre>
+<p><strong>修复后代码片段：</strong></p>
+<pre><code class="language-js">// 修复版本 D2：参数化查询
+if (q) {
+  where.push('(p.title LIKE ? OR p.description LIKE ?)');
+  params.push(`%${q}%`, `%${q}%`);
+}
+</code></pre>
+<p><strong>修复后回归结果：</strong></p>
+<ul>
+<li><code>npm test</code>：25 个测试全部通过。</li>
+<li><code>npm run lint</code>：ESLint 风格检查通过。</li>
+<li>ESLint 安全规则：报告数从 22 条下降到 19 条，剩余的 19 条经人工核对均为上文列出的误报类型。</li>
+<li>Semgrep：修复后 <code>raw-results-after-fix.json</code> 为 0 findings。</li>
+<li>Jazzer：修复后使用崩溃输入回归，无崩溃。</li>
+<li><code>npm run build</code>：61 个 JavaScript 文件通过语法检查。</li>
+</ul>
+<h2>六、大模型辅助过程与心得</h2>
+<p>本次实验允许使用大模型辅助，我在以下环节使用了模型：</p>
+<ol>
+<li>阅读实验要求，梳理分析、测试、修复和提交清单；</li>
+<li>设计主动植入的 5 类缺陷以及对应的 Prompt；</li>
+<li>让模型对关键代码做安全审计，生成 <code>analyze/ChatGPT/true_positive.json</code> 和 <code>false_positive.json</code>；</li>
+<li>辅助编写回归测试、覆盖率补充测试、Jazzer fuzz target 和 CI 配置；</li>
+<li>辅助整理分析结果、统计误报率和撰写报告结构。</li>
+</ol>
+<p>使用中的体会：</p>
+<ul>
+<li>大模型在跨文件语义理解和发现“被删除的空值判断”“字符串拼接 SQL”这类工具不易发现的问题上表现较好，5 个植入缺陷全部识别。</li>
+<li>大模型也会把经过转义的前端模板、内部枚举键、服务端环境变量路径误判为安全问题，必须结合代码上下文人工确认。</li>
+<li>静态分析工具结果需要人工分类，不能把 ESLint 的 22 条报告全部当成真实缺陷，也不能因为 Semgrep 只有 1 条就认为项目只有 1 个问题。</li>
+<li>修复后必须重新运行测试、静态分析、模糊测试和 CI，形成闭环。</li>
+</ul>
+<h2>七、总结</h2>
+<p>本次实验在实验三项目基础上完成了软件分析、测试与修复闭环：</p>
+<ul>
+<li>主动植入 5 类缺陷并使用 ESLint + security/no-unsanitized、Semgrep 和大模型三种方式分析，完成了 True Positive / False Positive 统计和工具能力对比；</li>
+<li>编写并运行 25 个自动化测试，整体语句覆盖率 88.76%，选定子功能 <code>AuthService</code> 覆盖率 87.58%（超过 80%）；</li>
+<li>完成覆盖 7 个模块的集成测试；</li>
+<li>使用 Jazzer.js 找到并复现空指针解引用崩溃，修复后回归通过；</li>
+<li>配置 GitHub Actions CI，推送 <code>lab4</code> 分支后工作流运行成功；</li>
+<li>修复 5 个缺陷，超过“至少修复 3 个缺陷”的要求。</li>
+</ul>
+<p>不足与改进方向：ESLint 安全规则误报率较高，后续可引入更细粒度的配置或自定义规则；Semgrep 规则集对 SQL 注入和路径穿越覆盖不足，可补充自定义规则；模糊测试目前只覆盖登录子功能，后续可为 HTTP API 编写更多 fuzz target；项目使用 SQLite，后续可考虑引入类型检查和更严格的安全扫描。</p>
+</body>
+</html>
