@@ -5,6 +5,9 @@ data/
 *.db-wal
 dist/
 coverage/
+!test/coverage/
+!test/coverage/**
 .env
 .DS_Store
 *.log
+!test/fuzz/*.log

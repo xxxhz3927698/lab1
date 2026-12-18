@@ -1,170 +1,84 @@
-# 二手交易平台（实验三实现）
+# 实验四：软件分析、测试与修复
 
-本目录是实验二 UML 设计的可运行实现，采用 Node.js + Express + SQLite，
-按“接口层 → 应用服务层 → 仓储层 → 领域模型层”分层组织。
+本目录是实验三二手交易平台在实验四中的分析与测试对象，当前分支为
+`lab4`，托管在 `xxxhz3927698/lab1` 仓库的 `lab4` 分支。
 
-## 1. 技术栈
-
-- Node.js 24（使用内置 `node:sqlite`）
-- Express 4
-- 原生 HTML / CSS / JavaScript
-- Node.js 内置测试运行器 `node --test`
-- ESLint 9（代码风格检查）
-
-## 2. 运行
+## 1. 运行
 
 ```bash
-cd app
 npm install --include=dev
 npm start
 ```
 
-打开：
+浏览器打开 http://localhost:3000/login.html。
 
-- 登录页：http://localhost:3000/login.html
-- 工作台：http://localhost:3000/
+默认管理员：`admin / Admin@12345`。
+演示数据：`npm run seed:demo`（`seller_demo / Demo12345`、`buyer_demo / Demo12345`）。
 
-修改端口：
-
-```bash
-PORT=3100 npm start
-```
-
-默认管理员：
-
-- 账号：`admin`
-- 密码：`Admin@12345`
-
-可通过环境变量覆盖：
+## 2. 质量检查
 
 ```bash
-ADMIN_ACCOUNT=admin ADMIN_PASSWORD='你的密码' npm start
+npm run lint        # ESLint 代码风格检查
+npm test            # 25 个自动化测试
+npm run coverage    # c8 覆盖率报告
+npm run build       # 语法检查并输出 dist/
+npm run check       # lint + test
 ```
 
-演示数据：
+## 3. 实验四新增内容
 
-```bash
-npm run seed:demo
-```
+### 3.1 静态分析
 
-演示账号：`seller_demo / Demo12345`、`buyer_demo / Demo12345`。
+- `npm run analyze:eslint`：使用 ESLint + `eslint-plugin-security` +
+  `eslint-plugin-no-unsanitized` 扫描 `src/` 和 `public/`，原始结果输出到
+  `analyze/ESLint/raw-results.json`。
+- Semgrep：使用 `semgrep --config p/javascript` 扫描，原始结果在
+  `analyze/Semgrep/`。
+- `analyze/ChatGPT/`：大模型分析 Prompt、真实报告和误报记录。
 
-## 3. 构建、检查与测试
+### 3.2 测试
 
-```bash
-npm run lint    # ESLint 代码风格检查
-npm test        # 20 个自动化测试
-npm run build   # 语法检查并输出 dist/ 可运行构建
-npm run check   # lint + test
-```
+- 单元/集成测试：`test/*.test.js`
+  - `domain.test.js`：领域对象、状态机、价格解析
+  - `auth.test.js`、`products.test.js`、`reservations.test.js`、`admin.test.js`
+  - `security.test.js`：注入缺陷回归测试
+  - `integration.flow.test.js`：覆盖认证、商品、审核、查询、预约、统计、日志 7 个模块的集成测试
+- 覆盖率报告：`test/coverage/coverage-summary.json`、`test/coverage/coverage.txt`
+- 模糊测试：`test/fuzz/auth-login.fuzz.js`
+  - 使用 Jazzer.js（覆盖率引导的 Node.js 模糊测试工具）
+  - 缺陷版本崩溃输入保存在 `test/fuzz/crash-inputs/`
+  - 修复前后日志：`test/fuzz/jazzer-crash.log`、`test/fuzz/jazzer-repro-after-fix.log`
 
-构建完成后可运行：
+### 3.3 持续集成
 
-```bash
-node dist/server.js
-```
+- `.github/workflows/ci.yml`：推送 `lab4` 分支时自动安装依赖、运行 ESLint、测试和构建。
+- GitHub Actions 运行页面：https://github.com/xxxhz3927698/lab1/actions
 
-## 4. 分层结构
+### 3.4 主动植入的缺陷与修复
+
+| 编号 | 缺陷 | 位置（缺陷版本） | 修复 |
+|---|---|---|---|
+| 1 | 空指针解引用 | `src/services/AuthService.js:103` | 恢复 `if (!user) throw unauthorized(...)` |
+| 2 | SQL 注入 | `src/repositories/ProductRepository.js:170` | 恢复参数化查询 `LIKE ?` |
+| 3 | DOM XSS | `public/market.js:102` | 删除 URL 参数写入 `innerHTML` 的代码 |
+| 4 | 路径穿越 | `src/web/routes/catalog.js:27` | 删除不安全的 `/api/debug/file` 路由 |
+| 5 | eval 代码注入 | `src/web/routes/catalog.js:33` | 删除不安全的 `/api/debug/eval` 路由 |
+
+缺陷版本提交为 `805dc4f`，修复提交见 `git log`。
+
+## 4. 目录说明
 
 ```text
-app/
-├── server.js                     # 进程入口：启动 HTTP 服务、定时过期任务
+.
+├── .github/workflows/ci.yml
+├── analyze/
+│   ├── ESLint/
+│   ├── Semgrep/
+│   └── ChatGPT/
+├── public/
+├── scripts/
 ├── src/
-│   ├── container.js              # 依赖装配（仓储 → 服务）
-│   ├── domain/                   # 领域模型与状态机
-│   │   ├── User.js               # User / Buyer / Seller / Admin
-│   │   ├── Product.js            # 商品实体、版本校验、状态转换
-│   │   ├── Reservation.js        # 预约实体、有效期与参与方校验
-│   │   ├── OperationLog.js
-│   │   ├── enums.js              # 角色、商品状态、预约状态及转换表
-│   │   └── errors.js             # 应用异常
-│   ├── infrastructure/           # 数据库、密码/令牌、校验器
-│   │   ├── db.js                 # SQLite 连接、建表、事务、管理员种子
-│   │   ├── security.js           # scrypt 密码哈希、会话令牌、时间工具
-│   │   └── validators.js         # 输入校验与分页/价格解析
-│   ├── repositories/             # 数据访问接口实现
-│   │   ├── UserRepository.js
-│   │   ├── SessionRepository.js
-│   │   ├── ProductRepository.js
-│   │   ├── ReservationRepository.js
-│   │   ├── CategoryRepository.js
-│   │   ├── ModerationRepository.js
-│   │   └── OperationLogRepository.js
-│   ├── services/                 # 应用服务（业务规则与事务边界）
-│   │   ├── AuthService.js
-│   │   ├── ProductService.js
-│   │   ├── ReviewService.js
-│   │   ├── SearchService.js
-│   │   ├── ReservationService.js
-│   │   ├── StatsService.js
-│   │   └── LogService.js
-│   └── web/                      # 接口层
-│       ├── app.js                # Express 应用装配
-│       ├── http.js               # 统一异常响应
-│       ├── middleware/auth.js    # 会话、认证、角色中间件
-│       └── routes/               # 买家/卖家/管理员/统计控制器
-├── public/                       # 原生 HTML/CSS/JS 页面
-├── test/                         # 集成测试 + 领域单元测试
-└── scripts/                      # 演示数据与构建脚本
+└── test/
+    ├── coverage/
+    └── fuzz/
 ```
-
-## 5. UML 到代码的对应
-
-| UML 元素 | 代码位置 |
-|---|---|
-| `User` / `Buyer` / `Seller` / `Admin` | `src/domain/User.js` |
-| `Product` 状态机 | `src/domain/Product.js` + `src/domain/enums.js` |
-| `Reservation` 状态机 | `src/domain/Reservation.js` + `src/domain/enums.js` |
-| `AuthService` | `src/services/AuthService.js` |
-| `ProductService` | `src/services/ProductService.js` |
-| `ReviewService` | `src/services/ReviewService.js` |
-| `SearchService` | `src/services/SearchService.js` |
-| `ReservationService` | `src/services/ReservationService.js` |
-| `StatsService` | `src/services/StatsService.js` |
-| `LogService` | `src/services/LogService.js` |
-| `UserRepository` | `src/repositories/UserRepository.js` |
-| `ProductRepository` | `src/repositories/ProductRepository.js` |
-| `ReservationRepository` | `src/repositories/ReservationRepository.js` |
-| `CategoryRepository` | `src/repositories/CategoryRepository.js` |
-| `ModerationRepository` | `src/repositories/ModerationRepository.js` |
-| `OperationLogRepository` | `src/repositories/OperationLogRepository.js` |
-| `AuthController` 等控制器 | `src/web/routes/*.js` |
-
-## 6. 关键实现
-
-- 用户密码使用 scrypt 加盐哈希；会话使用随机令牌，数据库只存 SHA-256 摘要。
-- HttpOnly Cookie 会话，默认 2 小时过期；连续 5 次登录失败锁定 15 分钟。
-- 商品与预约均使用显式状态机，未列出的状态转换一律拒绝。
-- 旧页面操作使用 `version` 乐观锁，冲突返回 409 和最新版本/状态。
-- 预约确认在 `BEGIN IMMEDIATE` 事务中完成：锁定商品、更新预约、
-  自动拒绝其他待确认预约，并写入操作日志。
-- 同一商品最多一条 `CONFIRMED` 预约，同一买家同一商品最多一条
-  `PENDING` 或 `CONFIRMED` 预约，由部分唯一索引保证。
-- 待确认预约 24 小时过期；已确认预约 7 天未完成自动过期并释放商品。
-- 管理员违规移除商品时联动取消相关预约；已售出商品不受影响。
-- 操作日志与关键状态变更在同一事务中写入，日志只追加不修改。
-
-## 7. 代码规模
-
-统计口径：不计空行和纯注释行，排除 `node_modules`、`dist`、`data`。
-
-| 部分 | 文件数 | 代码行 |
-|---|---:|---:|
-| 后端 `src/` | 46 | 3705 |
-| 前端 `public/` | 26 | 3584 |
-| 测试 `test/` | 5 | 917 |
-| 构建/演示脚本 | 2 | 166 |
-| 入口与配置 | 2 | 74 |
-| **合计** | **81** | **8446** |
-
-后端核心实现 3705 行，已超过实验要求的 1500 行；前端页面不计入
-GUI 自动生成代码，因为全部为手写 HTML/CSS/JavaScript。
-
-## 8. 测试覆盖
-
-- 领域单元测试：价格解析、商品/预约状态转换、版本冲突、角色权限、分页。
-- 认证：健康检查、注册、重复账号、管理员禁止注册、登录、退出、失败锁定。
-- 商品：草稿 → 提交审核 → 通过 → 修改重审 → 驳回 → 再提交 → 下架。
-- 预约：多人待确认、幂等重放、重复预约、并发确认、自动拒绝、完成、取消、
-  拒绝、待确认/已确认过期释放。
-- 管理：违规移除联动取消预约、用户禁用/启用、日志查询、卖家/平台统计。
