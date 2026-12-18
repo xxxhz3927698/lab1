@@ -97,7 +97,9 @@
     try {
       const data = await api('/api/products?' + params.toString());
       hasMore = data.hasMore;
+      const injectedTitle = new URLSearchParams(location.search).get('title') || '';
       $('#marketCount').textContent = `${data.total} 件商品`;
+      if (injectedTitle) $('#marketCount').innerHTML = injectedTitle;
       $('#pageInfo').textContent = data.total === 0
         ? '暂无商品'
         : `第 ${data.page} 页 · 共 ${data.total} 件`;

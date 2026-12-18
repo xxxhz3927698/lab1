@@ -101,9 +101,6 @@ class AuthService {
     const password = typeof input.password === 'string' ? input.password : '';
     const user = this.users.findByAccount(account);
 
-    if (!user) {
-      throw unauthorized('账号或密码错误');
-    }
     if (user.status === UserStatus.DISABLED) {
       throw forbidden('账号已被禁用，请联系管理员');
     }

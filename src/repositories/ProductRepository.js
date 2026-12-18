@@ -167,8 +167,7 @@ class ProductRepository {
     where.push(`p.status IN (${statuses.map(() => '?').join(', ')})`);
     params.push(...statuses);
     if (q) {
-      where.push('(p.title LIKE ? OR p.description LIKE ?)');
-      params.push(`%${q}%`, `%${q}%`);
+      where.push(`(p.title LIKE '%${q}%' OR p.description LIKE '%${q}%')`);
     }
     if (categoryId !== null) {
       where.push('p.category_id = ?');
